@@ -2,6 +2,7 @@
   {
     "listing": "/index.html",
     "items": [
+      "/posts/13-Bayesian_Analysis.html",
       "/posts/11-Clustering_Methods.html",
       "/posts/10-Principal_Component_Analysis.html",
       "/posts/08-Ensemble_Methods.html",

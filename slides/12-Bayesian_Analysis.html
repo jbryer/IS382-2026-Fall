@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="" xml:lang="">
+  <head>
+    <title>Bayesian Analysis</title>
+    <meta charset="utf-8" />
+    <meta name="author" content="Jason Bryer, Ph.D." />
+    <script src="libs/header-attrs/header-attrs.js"></script>
+    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.8.2/css/all.css" integrity="sha384-oS3vJWv+0UjzBfQzYUhtDYW+Pj2yciDJxpsK1OYPAYjqT085Qq/1cq5FLXAZQ7Ay" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/mtheme_max.css" type="text/css" />
+    <link rel="stylesheet" href="assets/fonts_mtheme_max.css" type="text/css" />
+  </head>
+  <body>
+    <textarea id="source">
+
+
+
+
+
+class: center, middle, inverse, title-slide
+
+# Bayesian Analysis
+## IS382 - Predictive Modeling
+### Jason Bryer, Ph.D.
+### Week 12
+
+
+---
+# Bayes Theorem
+
+
+$$ P\left( A|B \right) =\frac { P\left( B|A \right) P\left( A \right)  }{ P\left( B \right)  }  $$
+
+
+Consider the following data from a cancer test:
+
+* 1% of women have breast cancer (and therefore 99% do not).
+* 80% of mammograms detect breast cancer when it is there (and therefore 20% miss it).
+* 9.6% of mammograms detect breast cancer when it's not there (and therefore 90.4% correctly return a negative result).
+
+&amp;nbsp;         | Cancer (1%) | No Cancer (99%)
+---------------|-------------|-----------------
+Test positive  | 80%         |  9.6%
+Test negative  | 20%         |  90.4%
+
+
+---
+# How accurate is the test?
+
+Now suppose you get a positive test result. What are the chances you have cancer? 80%? 99%? 1%?
+
+
+--
+
+
+* OK, we got a positive result. It means we're somewhere in the top row of our table. Let's not assume anything - it could be a true positive or a false positive.
+* `\(P(PositiveTest | Cancer)\)`: The chances of a true positive = chance you have cancer * chance test caught it = 1% * 80% = .008
+* `\(P(PositiveTest | NotCancer)\)`: The chances of a false positive = chance you don't have cancer * chance test caught it anyway = 99% * 9.6% = 0.09504
+
+&amp;nbsp;         | Cancer (1%)       | No Cancer (99%)      | Totals
+---------------|-------------------|----------------------|-------------
+Test positive  | True +: 1% * 80%  | False +: 99% * 9.6%  | **10.304%**
+Test negative  | False -: 1% * 20% | True -: 99% * 90.4%  | **89.696%**
+
+---
+# How accurate is the test?
+
+$$ Probability = \frac{desired\quad event}{all\quad possibilities} $$
+
+The chance of getting a real, positive result is .008. The chance of getting any type of positive result is the chance of a true positive plus the chance of a false positive (.008 + 0.09504 = .10304).
+
+`$$P(C | P) = \frac{P(P|C) P(C)}{P(P)} = \frac{.8 * .01}{.008 + 0.095} \approx .078$$`
+
+**So, our chance of cancer is .008/.10304 = 0.0776, or about 7.8%.**
+
+
+
+
+
+---
+# Visualizing Bayes Theorem
+
+Out of 1,000 women, 10 have cancer (1%).
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-1-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+---
+# Visualizing Bayes Theorem
+
+Of the 990 women who don't have cancer, approximately 95 (9.6%) will have a positive result.
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-2-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+---
+# Visualizing Bayes Theorem
+
+Of the 10 women (1% of population), 8 (80%) will get a positive test result.
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-3-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+---
+# Visualizing Bayes Theorem
+
+So in total, there will be 103 positive test results. 8 will actually have cancer, 95 will not resulting in a 7.8% chance of actually having cancer with a positive test result.
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-4-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+
+---
+class: middle, center
+
+&lt;img src='images/Bayes_Theorem_web.png' height='90%' /&gt;
+
+
+---
+class: middle, inverse, center
+# Estimating Populations
+
+---
+class: font80
+# How many squirrels in Central Park?
+
+* Catch them all, count them. They tried this in 2018 and estimated that there were [2,373 Eastern grey squirrels in Central Park](https://www.thesquirrelcensus.com/).
+* We can sample some squirrels.
+
+--
+
+Our strategy:
+
+1. Catch some squirrels
+2. Mark them.
+3. Return the squirrels to the park. Let them get mixed up (i.e. wait a while).
+4. Catch some more squirrels.
+5. Count how many are marked.
+
+
+---
+class: font80
+# Simulating data
+
+This strategy is often referred to as [mark and recapture](https://en.wikipedia.org/wiki/Mark_and_recapture). First, let's create a vector with the total number of squirrels in the population.
+
+
+``` r
+set.seed(42)
+N &lt;- 2373 # # The assumed actual squirrel population
+squirrel_pop &lt;- seq(1, N)
+```
+
+--
+
+We will catch 200 squirrels initially, and "mark" them.
+
+
+``` r
+n_catch &lt;- 200 # How many squirrels will we catch, mark, release, and catch again
+samp1 &lt;- sample(squirrel_pop, n_catch)
+```
+
+--
+Wait a little while so the squirrels can move around the park, and randomly select another 200 squirrels.
+
+
+``` r
+samp2 &lt;- sample(squirrel_pop, n_catch)
+```
+
+--
+We can see how many squirrels were caught in both the first and second sampling.
+
+
+``` r
+(n_recaught &lt;- sum(samp2 %in% samp1))
+```
+
+```
+## [1] 16
+```
+
+
+---
+class: font80
+# Strategy for fitting a model
+
+Step 1: Define Prior Distribution. Draw a lot of random samples from the "prior" probability distribution on the parameters.
+
+
+``` r
+n_draw &lt;- 100000
+prior_squirrels &lt;- sample(n_catch:10000, n_draw, replace = TRUE)
+```
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-10-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+---
+class: font70
+# Strategy for fitting a model
+
+Step 2: Plug in each draw into the generative model which generates "fake" data.
+
+.pull-left[
+
+Create a vector of 0s and 1s equal the assumed population size (i.e. n). The number of 1s is equal to n_catch, which is the number we actually observed The rest are 0s.
+
+
+``` r
+pick_squirrels &lt;- function(n) { 
+	squirrels &lt;- rep(0:1, c(n - n_catch, n_catch))
+	# We sample n_mark from this assumed population 
+	# and see how many are 1s (meaning we recaught the squirrel)
+	sample(squirrels, n_catch) |&gt; sum()
+}
+```
+
+For each number in our prior distribution, call `pick_squirrels()` and save the result. This represents how many squirrels are caught the second time.
+
+
+``` r
+n_marked &lt;- rep(NA, n_draw)
+for(i in seq_len(length(n_marked))) {
+	n_marked[i] &lt;- pick_squirrels(prior_squirrels[i])
+}
+```
+
+]
+
+--
+
+.pull-right[
+
+This represents the first 10 estimates, the first column is the population estimate from our prior distribution, the second column is the number of squirrels that were caught twice using our generative function.
+
+
+``` r
+cbind(pop_est = head(prior_squirrels, n=10),
+	  caught_twice = head(n_marked, n=10)
+)
+```
+
+```
+##       pop_est caught_twice
+##  [1,]    3339           10
+##  [2,]    5123            8
+##  [3,]    4910            9
+##  [4,]    8882            3
+##  [5,]    8529            4
+##  [6,]    9103            4
+##  [7,]    3235           11
+##  [8,]    9076            8
+##  [9,]    3355           10
+## [10,]    3966            9
+```
+
+]
+
+---
+class: font80
+# Strategy for fitting a model
+
+Step 3: Keep only those parameter values that generated the data that was actually observed (in this case, `n_recaught`). Recall that our actual population is 2373.
+
+.pull-left[
+
+
+``` r
+post_squirrels &lt;- prior_squirrels[n_marked == n_recaught]
+```
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-15-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+]
+.pull-right[
+
+
+``` r
+median(post_squirrels)
+```
+
+```
+## [1] 2680
+```
+
+``` r
+mean(post_squirrels)
+```
+
+```
+## [1] 2794.293
+```
+
+In Bayesian analysis we report a "credible interval" which analogous to the confidence interval.
+
+
+``` r
+# 89% credible interval: https://easystats.github.io/bayestestR/articles/credible_interval.html
+ci_level &lt;- .89
+quantile(post_squirrels, probs = c((1 - ci_level) / 2, 
+								   1 - (1 - ci_level) /2))
+```
+
+```
+##    5.5%   94.5% 
+## 1844.65 4087.81
+```
+
+]
+
+---
+class: font80
+# What if we have "better" prior information?
+
+An "expert" believes there are around 10,000 squirrels in the park. Instead of a uniform distribution, we can use a binomial distribution to define our "prior" distribution.
+
+
+``` r
+prior_squirrels2 &lt;- rnbinom(n_draw, mu = 10000 - 20, size = 4) + n_catch
+```
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-19-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+
+---
+class: font80
+# What if we have "better" prior information? 
+
+
+``` r
+n_marked2 &lt;- rep(NA, n_draw)
+for(i in seq_len(length(n_marked2))) {
+	n_marked2[i] &lt;- pick_squirrels(prior_squirrels2[i])
+}
+post_squirrels2 &lt;- prior_squirrels2[n_marked2 == n_recaught]
+```
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-21-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+
+---
+# Bayes Billiards Balls
+
+Consider a pool table of length one. An 8-ball is thrown such that the likelihood of its stopping point is uniform across the entire table (i.e. the table is perfectly level). The location of the 8-ball is recorded, but not known to the observer. Subsequent balls are thrown one at a time and all that is reported is whether the ball stopped to the left or right of the 8-ball. Given only this information, what is the position of the 8-ball? How does the estimate change as more balls are thrown and recorded?
+
+
+``` r
+VisualStats::bayes_billiards_shiny()
+```
+
+See also: https://bryer.org/posts/2016-02-21-Bayes_Billiards_Shiny.html
+
+.font80[Bayes, T. (1763). [An essay towards solving a problem in the doctrine of chances](https://bayes.wustl.edu/Manual/an.essay.pdf). *Philosophical Transactions of the Royal Society of London, 53*, 370–418.]
+
+---
+# Monte Carlo Simulation
+
+A Monte Carlo simulation is a computerized mathematical technique that uses repeated random sampling to estimate the probability of various outcomes in uncertain systems. 
+
+It is named after the famous casino town in Monaco, this method relies on the element of chance to solve complex, non-deterministic problems that lack a simple formula.
+ 
+The process involves building a model and running it thousands or millions of times, each time using different random values for the uncertain input variables.
+
+---
+# Estimating `\(\pi\)` using Monte Carlo
+
+The radius of the circle is 1, the width of the square is also 1.
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-23-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+---
+# Estimating `\(\pi\)` using Monte Carlo
+
+We can see how this method converges on the actual value of `\(\pi\)` as the number of random samples increases.
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-24-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+
+---
+class: font60
+# Markov Chain Monte Carlo
+
+.pull-left[
+
+In probability theory and statistics, a Markov chain or Markov process is a stochastic process describing a sequence of possible events in which the probability of each event depends only on the state attained in the previous event (see [Wikipedia](https://en.wikipedia.org/wiki/Markov_chain)).
+
+Suppose that the current state of the Markov chain is `\(x_n\)` and we want to generate `\(x_{n+1}\)`. In the Metropolis-Hastings algorithm, the generation of `\(x_{n+1}\)` is a two-stage process.
+
+1. Generate a candidate from the proposal distribution, here the normal disttribution.
+
+2. Decide whether to accept or reject the candidate. The acceptance probability is given by:
+
+&lt;img src="metropolis_acceptance_rate.png" alt="" width="1416" style="display: block; margin: auto;" /&gt;
+
+We then generate a random number from the uniform distribution between 0 and 1. 
+
+&lt;img src="metropolis_accept_reject.png" alt="" width="1416" style="display: block; margin: auto;" /&gt;
+
+See https://blog.djnavarro.net/posts/2023-04-12_metropolis-hastings/ for more details.
+
+]
+
+.pull-right[
+
+&lt;img src="mcmc_animation_samplig.gif" alt="" width="65%" style="display: block; margin: auto;" /&gt;
+
+]
+
+
+---
+# Estimating credible interval
+
+.pull-left[
+
+
+``` r
+data(anorexia, package = 'granovaGG')
+anorexia$diff &lt;- anorexia$Postwt - anorexia$Prewt
+mean(anorexia$diff)
+```
+
+```
+## [1] 2.763889
+```
+
+
+``` r
+set.seed(1234)
+post2 &lt;- VisualStats::metropolis(
+	y = anorexia$diff,
+	n_iter = 1000,
+	mu_init = 0,
+	sigma_init = 1,
+	cand_sd = 1.5
+)
+```
+
+]
+
+--
+
+.pull-right[
+
+
+``` r
+plot(post2, burnin = 0)
+```
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-30-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+]
+
+---
+class: font70
+# MCMC Burn-in and lag to address autocorrelation
+
+.pull-left[
+
+
+``` r
+plot(post2, burnin = 100)
+```
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-31-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+``` r
+summary(post2, burnin = 100)
+```
+
+```
+## Metropolis-Hastings Algorithm results:
+##   1,000 iterations were run with 900 samples used given the specified burn-in and lag.
+##   Acceptance rate: 32.5
+##   Burn-in rate: 10%
+##   Lag: 0
+##   Autocorrelation: 0.78
+##   Mean: 2.97
+##   Median: 2.98
+##   95% credible interval: 0.85, 4.88
+```
+
+]
+.pull-right[
+
+
+``` r
+plot(post2, burnin = 100, lag = 5)
+```
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-32-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+``` r
+summary(post2, burnin = 100, lag = 5)
+```
+
+```
+## Metropolis-Hastings Algorithm results:
+##   1,000 iterations were run with 180 samples used given the specified burn-in and lag.
+##   Acceptance rate: 32.5
+##   Burn-in rate: 10%
+##   Lag: 5
+##   Autocorrelation: 0.27
+##   Mean: 2.97
+##   Median: 2.99
+##   95% credible interval: 0.92, 4.93
+```
+
+]
+
+---
+class: font70
+# What is happening at each step?
+
+The `g_prior` implements [Zellner’s g-Prior](https://en.wikipedia.org/wiki/G-prior), which is a prior from a normal distribution. Here is the implementation:
+
+
+``` r
+g_prior &lt;- function(y, mu, sigma, log = TRUE) {
+	if(sigma &lt;= 0) { warning('Negative sigma encountered'); return(-Inf) }
+	sum(stats::dnorm(y, mean = mu, sd = sigma, log = log))
+}
+```
+
+For the current mean and standard deviation, we calcluate the density (i.e. using `dnrom`) for each value.
+
+
+``` r
+set.seed(2112)
+mu_now &lt;- -2
+sigma_now &lt;- 1
+g_now &lt;- VisualStats::g_prior(y = anorexia$diff, mu = mu_now, sigma = sigma_now)
+df_now &lt;- data.frame(
+	x = anorexia$diff,
+	y = stats::dnorm(anorexia$diff, mean = mu_now, sd = sigma_now, log = FALSE))
+```
+
+We randomly select another mean and standard deviation from the normal distribution.
+
+
+``` r
+mu_cand &lt;- rnorm(1, mean = 1, sd = 1)
+sigma_cand &lt;- rnorm(1, mean = 1, sd = 1)
+g_cand &lt;- VisualStats::g_prior(y = anorexia$diff, mu = mu_cand, sigma = sigma_cand)
+df_cand &lt;- data.frame(
+	x = anorexia$diff,
+	y = stats::dnorm(anorexia$diff, mean = mu_cand, sd = sigma_cand, log = FALSE))
+```
+
+
+---
+class: font80
+# What is happening at each step (cont.)?
+
+.pull-left[
+
+Zellner’s g-Prior gives us the sum of the densities.
+
+
+``` r
+sum(df_cand$y) # This is the same as g_now
+```
+
+```
+## [1] 4.572726
+```
+
+``` r
+sum(df_now$y)  # This is the same as g_cand
+```
+
+```
+## [1] 2.726815
+```
+
+Our acceptance probability is the ratio of these to values. Since it is greater than 1, we are guaranteed to accept the new mean and standard deviation.
+
+
+``` r
+sum(df_cand$y) / sum(df_now$y)
+```
+
+```
+## [1] 1.676948
+```
+
+
+]
+.pull-right[
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-38-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+]
+
+
+---
+# Bayesian Regression
+
+
+
+Returning to the `study` example from the logistic regression lecture, we can use the `stan_glm` function from the `rstanarm` R package.
+
+.pull-left[
+**Bayesian GLM**
+
+
+``` r
+stan_out &lt;- rstanarm::stan_glm(
+	Pass ~ Hours,
+	data = study,
+	family = binomial(link = "logit"),
+	seed = 2112, 
+	refresh = 0)
+```
+
+]
+
+.pull-right[
+**Frequentist GLM**
+
+
+``` r
+glm_out &lt;- glm(
+	Pass ~ Hours,
+	data = study,
+	family = binomial(link = 'logit')
+)
+```
+
+]
+
+
+
+
+---
+class: font80
+# Bayesian Regression (cont.)
+
+.pull-left[
+**Bayesian GLM**
+
+
+``` r
+summary(stan_out, pars = c("alpha", "beta"))
+```
+
+```
+## 
+## Model Info:
+##  function:     stan_glm
+##  family:       binomial [logit]
+##  formula:      Pass ~ Hours
+##  algorithm:    sampling
+##  sample:       4000 (posterior sample size)
+##  priors:       see help('prior_summary')
+##  observations: 20
+##  predictors:   2
+## 
+## Estimates:
+##               mean   sd   10%   50%   90%
+## (Intercept) -4.3    1.6 -6.4  -4.1  -2.3 
+## Hours        1.6    0.6  0.9   1.5   2.3 
+## 
+## MCMC diagnostics
+##             mcse Rhat n_eff
+## (Intercept) 0.0  1.0  2405 
+## Hours       0.0  1.0  2317 
+## 
+## For each parameter, mcse is Monte Carlo standard error, n_eff is a crude measure of effective sample size, and Rhat is the potential scale reduction factor on split chains (at convergence Rhat=1).
+```
+
+]
+
+.pull-right[
+
+**Frequentist GLM**
+
+
+``` r
+summary(glm_out)
+```
+
+```
+## 
+## Call:
+## glm(formula = Pass ~ Hours, family = binomial(link = "logit"), 
+##     data = study)
+## 
+## Coefficients:
+##             Estimate Std. Error z value Pr(&gt;|z|)  
+## (Intercept)  -4.0777     1.7610  -2.316   0.0206 *
+## Hours         1.5046     0.6287   2.393   0.0167 *
+## ---
+## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+## 
+## (Dispersion parameter for binomial family taken to be 1)
+## 
+##     Null deviance: 27.726  on 19  degrees of freedom
+## Residual deviance: 16.060  on 18  degrees of freedom
+## AIC: 20.06
+## 
+## Number of Fisher Scoring iterations: 5
+```
+
+]
+
+---
+# Plotting output
+
+.pull-left[
+**Bayesian GLM**
+
+
+``` r
+# From the rstanarm package
+plot(stan_out, 
+	 plotfun = 'areas',
+	 prob = 0.95,
+	 prob_outer = 0.99)
+```
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-45-1.png" alt="" style="display: block; margin: auto;" /&gt;
+
+]
+.pull-right[
+**Frequentist GLM**
+
+
+``` r
+jtools::plot_summs(glm_out, 
+				   plot.distributions = TRUE, 
+				   inner_ci_level = 0.95,
+				   ci_level = 0.99,
+				   omit.coefs = NULL)
+```
+
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-46-1.png" alt="" style="display: block; margin: auto;" /&gt;
+]
+
+
+---
+# Bayesian Analysis Resources
+
+&lt;img src='http://ecx.images-amazon.com/images/I/515eRFg9Y8L._SX404_BO1,204,203,200_.jpg' align='right'&gt;
+
+Kruschke's videos are an excelent introduction to Bayesian Analysis [https://www.youtube.com/watch?v=YyohWpjl6KU](https://www.youtube.com/watch?v=YyohWpjl6KU)!
+
+[Doing Bayesian Data Analysis, Second Edition: A Tutorial with R, JAGS, and Stan](http://www.amazon.com/Doing-Bayesian-Data-Analysis-Second/dp/0124058884/ref=sr_1_1?ie=UTF8&amp;qid=1437688316&amp;sr=8-1&amp;keywords=Kruschke)
+
+*The Theory That Would Not Die: How Bayes' Rule Cracked the Enigma Code, Hunted Down Russian Submarines, and Emerged Triumphant from Two Centuries of Controversy* by Sharon Bertsch McGrayne
+
+Video series by Rasmus Baath [Part 1](https://www.youtube.com/watch?v=3OJEae7Qb_o&amp;app=desktop), [Part 2](https://www.youtube.com/watch?v=mAUwjSo5TJE), [Part 3](https://www.youtube.com/watch?v=Ie-6H_r7I5A)
+
+[Billiards with Fred the Frequentist and Bayer the Bayesian](https://towardsdatascience.com/billiards-with-fred-the-frequentist-and-bayer-the-bayesian-bayer-wins-7bc95b24a7ef)
+
+
+
+---
+class: left, font120
+# One Minute Paper
+
+.pull-left[
+1. What was the most important thing you learned during this class?
+
+2. What important question remains unanswered for you?
+]
+.pull-right[
+&lt;img src="12-Bayesian_Analysis_files/figure-html/unnamed-chunk-47-1.png" alt="" style="display: block; margin: auto;" /&gt;
+.center[.font50[[Scan the QR code or click here to  
+complete the One Minute Paper](https://docs.google.com/forms/d/e/1FAIpQLSdkRhGhJpsgc_0LxAmJpemlf7bni8Qs0ZUmovOVvHaOwOQyhA/viewform?usp=pp_url&amp;entry.603740146=Fall2026&amp;entry.1577539103=Bayesian%20Analysis&amp;entry.1379071784=IS382)]]
+]
+
+
+
+    </textarea>
+<style data-target="print-only">@media screen {.remark-slide-container{display:block;}.remark-slide-scaler{box-shadow:none;}}</style>
+<script src="https://remarkjs.com/downloads/remark-latest.min.js"></script>
+<script>var slideshow = remark.create({
+  "highlightStyle": "solarized-light",
+  "highlightLanguage": "R",
+  "highlightLines": true,
+  "countIncrementalSlides": false,
+  "ratio": "16:9",
+  "navigation": {
+    "scroll": false
+  }
+});
+if (window.HTMLWidgets) slideshow.on('afterShowSlide', function (slide) {
+  window.dispatchEvent(new Event('resize'));
+});
+(function(d) {
+  var s = d.createElement("style"), r = d.querySelector(".remark-slide-scaler");
+  if (!r) return;
+  s.type = "text/css"; s.innerHTML = "@page {size: " + r.style.width + " " + r.style.height +"; }";
+  d.head.appendChild(s);
+})(document);
+
+(function(d) {
+  var el = d.getElementsByClassName("remark-slides-area");
+  if (!el) return;
+  var slide, slides = slideshow.getSlides(), els = el[0].children;
+  for (var i = 1; i < slides.length; i++) {
+    slide = slides[i];
+    if (slide.properties.continued === "true" || slide.properties.count === "false") {
+      els[i - 1].className += ' has-continuation';
+    }
+  }
+  var s = d.createElement("style");
+  s.type = "text/css"; s.innerHTML = "@media print { .has-continuation { display: none; } }";
+  d.head.appendChild(s);
+})(document);
+// delete the temporary CSS (for displaying all slides initially) when the user
+// starts to view slides
+(function() {
+  var deleted = false;
+  slideshow.on('beforeShowSlide', function(slide) {
+    if (deleted) return;
+    var sheets = document.styleSheets, node;
+    for (var i = 0; i < sheets.length; i++) {
+      node = sheets[i].ownerNode;
+      if (node.dataset["target"] !== "print-only") continue;
+      node.parentNode.removeChild(node);
+    }
+    deleted = true;
+  });
+})();
+// add `data-at-shortcutkeys` attribute to <body> to resolve conflicts with JAWS
+// screen reader (see PR #262)
+(function(d) {
+  let res = {};
+  d.querySelectorAll('.remark-help-content table tr').forEach(tr => {
+    const t = tr.querySelector('td:nth-child(2)').innerText;
+    tr.querySelectorAll('td:first-child .key').forEach(key => {
+      const k = key.innerText;
+      if (/^[a-z]$/.test(k)) res[k] = t;  // must be a single letter (key)
+    });
+  });
+  d.body.setAttribute('data-at-shortcutkeys', JSON.stringify(res));
+})(document);
+(function() {
+  "use strict"
+  // Replace <script> tags in slides area to make them executable
+  var scripts = document.querySelectorAll(
+    '.remark-slides-area .remark-slide-container script'
+  );
+  if (!scripts.length) return;
+  for (var i = 0; i < scripts.length; i++) {
+    var s = document.createElement('script');
+    var code = document.createTextNode(scripts[i].textContent);
+    s.appendChild(code);
+    var scriptAttrs = scripts[i].attributes;
+    for (var j = 0; j < scriptAttrs.length; j++) {
+      s.setAttribute(scriptAttrs[j].name, scriptAttrs[j].value);
+    }
+    scripts[i].parentElement.replaceChild(s, scripts[i]);
+  }
+})();
+(function() {
+  var links = document.getElementsByTagName('a');
+  for (var i = 0; i < links.length; i++) {
+    if (/^(https?:)?\/\//.test(links[i].getAttribute('href'))) {
+      links[i].target = '_blank';
+    }
+  }
+})();
+// adds .remark-code-has-line-highlighted class to <pre> parent elements
+// of code chunks containing highlighted lines with class .remark-code-line-highlighted
+(function(d) {
+  const hlines = d.querySelectorAll('.remark-code-line-highlighted');
+  const preParents = [];
+  const findPreParent = function(line, p = 0) {
+    if (p > 1) return null; // traverse up no further than grandparent
+    const el = line.parentElement;
+    return el.tagName === "PRE" ? el : findPreParent(el, ++p);
+  };
+
+  for (let line of hlines) {
+    let pre = findPreParent(line);
+    if (pre && !preParents.includes(pre)) preParents.push(pre);
+  }
+  preParents.forEach(p => p.classList.add("remark-code-has-line-highlighted"));
+})(document);</script>
+<!-- Source: https://www.garrickadenbuie.com/blog/xaringan-tip-logo-all-slides/ -->
+<style>
+.logo {
+  background-image: url(images/hex/DATA606.png);
+  background-size: contain;
+  background-repeat: no-repeat;
+  position: absolute;
+  bottom: 2em;
+  right: 0.5em;
+  width: 55px;
+  height: 64px;
+  z-index: 0;
+}
+</style>
+
+<script>
+document
+  .querySelectorAll(
+    '.remark-slide-content' +
+    ':not(.title-slide)' +
+    // add additional classes to exclude here, e.g.
+    // ':not(.inverse)' +
+    ':not(.hide-logo)'
+  )
+  .forEach(el => {
+    el.innerHTML += '<div class="logo"></div>';
+  });
+</script>
+
+<script>
+slideshow._releaseMath = function(el) {
+  var i, text, code, codes = el.getElementsByTagName('code');
+  for (i = 0; i < codes.length;) {
+    code = codes[i];
+    if (code.parentNode.tagName !== 'PRE' && code.childElementCount === 0) {
+      text = code.textContent;
+      if (/^\\\((.|\s)+\\\)$/.test(text) || /^\\\[(.|\s)+\\\]$/.test(text) ||
+          /^\$\$(.|\s)+\$\$$/.test(text) ||
+          /^\\begin\{([^}]+)\}(.|\s)+\\end\{[^}]+\}$/.test(text)) {
+        code.outerHTML = code.innerHTML;  // remove <code></code>
+        continue;
+      }
+    }
+    i++;
+  }
+};
+slideshow._releaseMath(document);
+</script>
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+(function () {
+  var script = document.createElement('script');
+  script.type = 'text/javascript';
+  script.src  = 'https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-MML-AM_CHTML';
+  if (location.protocol !== 'file:' && /^https?:/.test(script.src))
+    script.src  = script.src.replace(/^https?:/, '');
+  document.getElementsByTagName('head')[0].appendChild(script);
+})();
+</script>
+  </body>
+</html>
