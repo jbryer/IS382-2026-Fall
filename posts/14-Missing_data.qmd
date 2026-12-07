@@ -1,0 +1,16 @@
+---
+title: "Missing data"
+date: 2026-12-07
+draft: false
+description: "Slides and recording for the *Missing data* meetup."
+categories: ["Meetups"]
+image: "14-Missing_data.png"
+---
+
+
+[Click here](/slides/13-Missing_Data.html#1) to open the slides([PDF](/slides/13-Missing_Data.pdf)).
+
+
+
+
+

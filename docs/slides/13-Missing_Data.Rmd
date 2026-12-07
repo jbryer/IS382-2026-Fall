@@ -1,0 +1,275 @@
+---
+title: "Missing Data"
+subtitle: "IS382 - Predictive Modeling"
+author: Jason Bryer, Ph.D.
+date: "Week 13"
+output:
+  xaringan::moon_reader:
+    css: ["assets/mtheme_max.css", "assets/fonts_mtheme_max.css"]
+    lib_dir: libs
+    seal: false
+    nature:
+      highlightStyle: solarized-light
+      highlightLanguage: R
+      highlightLines: true
+      countIncrementalSlides: false
+      ratio: "16:9"
+      navigation:
+        scroll: false
+    includes:
+      in_header: [assets/header.html]
+      after_body: [assets/insert-logo.html]
+editor_options: 
+  chunk_output_type: console
+---
+
+```{r setup, include = FALSE}
+# Cartoons from https://github.com/allisonhorst/stats-illustrations
+# dplyr based upon https://allisonhorst.shinyapps.io/dplyr-learnr/#section-welcome
+
+source('../config.R')
+```
+
+
+class: center, middle, inverse, title-slide
+
+# `r metadata$title`
+## `r metadata$subtitle`
+### `r metadata$author`
+### `r metadata$date`
+
+---
+# Classifications of missing data
+
+**MCAR** Missing completely at random
+
+**MAR** Missing at random
+
+**NMAR** Not missing at random
+
+
+---
+# Methods for handling missing data
+
+```{r, echo=FALSE, fig.align='center'}
+knitr::include_graphics('images/MissingDataMethods.png')
+```
+
+.font60[Source: Kabacoﬀ, 2011, p. 355]
+
+
+---
+# Mammal sleep data
+
+Dataset from Allison and Cicchetti (1976) of 62 mammal species on the interrelationship between sleep, ecological, and constitutional variables. The dataset contains missing values on five variables.
+
+```{r}
+data(sleep, package = 'VIM')
+str(sleep)
+```
+
+---
+# Complete cases
+
+```{r}
+complete.cases(sleep)
+```
+
+```{r}
+sleep[complete.cases(sleep),] |> head()
+```
+
+
+---
+# Incomplete cases
+
+```{r}
+sleep[!complete.cases(sleep),] |> head()
+```
+
+---
+# How much is missing?
+
+Number of missing values
+
+```{r}
+sum(is.na(sleep$Dream))
+```
+
+Percent missing
+
+```{r}
+mean(is.na(sleep$Dream))
+```
+
+Percent of rows with missing data
+
+```{r}
+mean(!complete.cases(sleep))
+```
+
+---
+# Pattern of missingness
+
+```{r, results='hide'}
+mice::md.pattern(sleep)
+```
+
+
+---
+# Visualizing Missingness
+
+```{r}
+VIM::aggr(sleep, prop = FALSE, numbers = TRUE)
+```
+
+
+---
+# Visualizing Missingness
+
+```{r, results='hide'}
+VIM::matrixplot(sleep)
+```
+
+---
+# Visualizing Missingness
+
+```{r}
+VIM::marginplot(sleep[,c('Gest','Dream')], pch=c(20), col=c('darkgray','red','blue'))
+```
+
+---
+# Shadow matrix
+
+```{r}
+sm <- as.data.frame(abs(is.na(sleep)))
+head(sleep)
+```
+
+
+```{r}
+head(sm)
+```
+
+
+---
+# Correlation of Missingness
+
+Examine the correlation of missingness between variables
+
+```{r}
+y <- sm[which(sapply(sm, sd) > 0)] #Extract varabibles that have some missingness
+cor(y)
+```
+
+
+---
+# Relationship between missingness and observed
+
+```{r}
+cor(sleep, y, use = 'pairwise.complete.obs')
+```
+
+Rows are observed variables, columns missing indicators. Non-dreaming (`NonD`) sleep scores are more likely to be missing with larger body weights (`BodyWgt`) with r = 0.227. Since the correlations are not very larger this suggests the nature of the missingness deviates minimally from the MCAR and MAR assumptions.
+
+
+---
+# Understanding missingness
+
+Kabacoﬀ (2011, p. 362) suggests the following questions to address:
+
+* What percentage of the data is missing?
+
+* Is it concentrated in a few variables, or widely distributed?
+
+* Does it appear to be random?
+
+* Does the covariation of missing data with each other or with the observed data suggest a possible mechanism that’s producing the missing values.
+
+
+---
+# Options for analyzing data with missing values
+
+* **Multiple imputation - This is what you should do most of the time**
+
+* Complete case analysis (list wise deletion) - Use the `na.omit` function to remove any rows with missing values.
+
+* Pairwise deletion
+
+* Simple imputation - replace values with a single value (e.g. mean, median, mode) **You should almost never do this!** See this blog post for why: https://bryer.org/posts/2025-11-18-Do_not_use_mean_imputation.html
+
+---
+# Multiple Imputation
+
+* Imputes (fills in) missing values using repeated simulations.
+
+* Utilizes Gibbs sampling.
+
+* Each variable with missing values is predicted from other variables.
+
+* Multiple complete datasets are created using diﬀering distributions.
+
+* As few as three, but typically five or more imputations are necessary.
+
+* Analysis is conducted separately for each complete dataset and results are pooled.
+
+See volume 45 of the Journal of Statistical Software which is a special volume on multiple imputation: https://www.jstatsoft.org/issue/view/v045
+
+---
+# Steps for multiple imputation
+
+```{r, echo=FALSE, fig.align='center'}
+knitr::include_graphics('images/miceSteps.png')
+```
+
+
+---
+# `mice` - Multivariate Imputation by Chained Equations
+
+```{r}
+mice_out <- mice::mice(sleep, printFlag = FALSE, seed = 2112)
+mice_out
+```
+
+---
+# Get a complete dataset
+
+```{r}
+dataset5 <- mice::complete(mice_out, 5)
+head(dataset5)
+```
+
+---
+# Running regression analysis with imputed data
+
+```{r}
+fit <- with(mice_out, lm(Dream ~ Span + Gest))
+pooled <- mice::pool(fit)
+summary(pooled)
+```
+
+
+---
+class: left, font120
+# One Minute Paper
+
+.pull-left[
+1. What was the most important thing you learned during this class?
+
+2. What important question remains unanswered for you?
+]
+.pull-right[
+```{r, echo=FALSE, fig.width=5, fig.height=5}
+omp_link <- get_omp_link(
+	course = course,
+	semester = paste0(semester, year),
+	topic = 'Missing Data'
+)
+qrcode::qr_code(omp_link) |> plot(col = c('#FAFAFA', 'black'))
+```
+.center[.font50[[Scan the QR code or click here to  
+complete the One Minute Paper](`r omp_link`)]]
+]
+
+
+
